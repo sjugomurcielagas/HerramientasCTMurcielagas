@@ -99,6 +99,7 @@
                   <button id="validarDocsBtn" class="btn ghost small" type="button">Validar datos</button>
                   <button id="generarDocsBtn" class="btn secondary small" type="button">Generar convocatoria/certificación</button>
                 </div>
+                <div class="actions" style="margin-top:8px"><button id="cenardOpen" class="btn secondary small" type="button">Nómina de alojamiento CeNARD</button></div>
                 <div id="docsStatus" class="status-line"></div>
               </div>
               <div class="actions" style="margin:10px 0"><button id="marcarTodasBtn" class="btn secondary small" type="button">Marcar todas</button><button id="limpiarConvBtn" class="btn ghost small" type="button">Limpiar</button></div>
@@ -183,7 +184,27 @@
     </div>
   </div>
 
+  <dialog id="cenardDialog" class="doc-card" aria-labelledby="cenardHeading" style="max-height:88dvh;overflow:auto;color:inherit">
+    <div class="panel-head"><div><h2 id="cenardHeading">Nómina de alojamiento CeNARD</h2><p>Elegí quién se aloja y revisá el orden antes de descargar el Excel.</p></div><button id="cenardClose" class="btn ghost small" type="button">Cerrar</button></div>
+    <form id="cenardForm">
+      <div class="fields-grid">
+        <div class="form-row"><label for="cenardIn">Ingreso al alojamiento</label><input id="cenardIn" type="date" required></div>
+        <div class="form-row"><label for="cenardOut">Egreso del alojamiento</label><input id="cenardOut" type="date" required></div>
+      </div>
+      <p class="muted">Usá las fechas del alojamiento, que pueden ser distintas a las de la concentración.</p>
+      <div class="actions" style="margin:10px 0"><button id="cenardOrder" class="btn secondary small" type="button">Ordenar grupos de 4</button><span id="cenardCount" class="badge info"></span></div>
+      <p id="cenardGrouping" class="muted" aria-live="polite"></p>
+      <div class="form-row" style="margin-top:8px"><label for="cenardExtra">Agregar a alguien del plantel solo al alojamiento</label>
+        <div class="actions" style="flex-wrap:nowrap"><select id="cenardExtra"><option value="">Seleccionar integrante</option></select><button id="cenardAdd" type="button" class="btn ghost small">Agregar</button></div>
+      </div>
+      <div id="cenardPeople" class="check-grid" style="max-height:35vh;margin-top:8px" aria-label="Orden de alojamiento"></div>
+      <div id="cenardStatus" class="status-line" role="status" aria-live="polite"></div>
+      <div class="actions" style="margin-top:12px"><button id="cenardDownload" type="submit" class="btn">Descargar Excel</button></div>
+    </form>
+  </dialog>
+
   <script src="../assets/config.js?v=20261020"></script>
+  <script src="./cenard.js?v=20261207"></script>
   <script>
     const API_URL=API_BASE_URL;
     const STRICT_MODE={tolerant_json:false};
@@ -208,6 +229,15 @@
       document.getElementById('editarConvBtn').addEventListener('click',()=>{const c=currentConc();if(!c)return;state.convocatoriaEditById[concId(c)]=true;renderConvocatoria();renderAsistenciaReal();});
       document.getElementById('validarDocsBtn').addEventListener('click',validarDocumentos);
       document.getElementById('generarDocsBtn').addEventListener('click',()=>openDocsModal('general'));
+      document.getElementById('cenardOpen').addEventListener('click',openCenard);
+      document.getElementById('cenardAdd').addEventListener('click',addCenardPerson);
+      document.getElementById('cenardClose').addEventListener('click',()=>document.getElementById('cenardDialog').close());
+      document.getElementById('cenardOrder').addEventListener('click',()=>{cenardPeople=Cenard.ordered(cenardPeople.filter(p=>p.included)).concat(cenardPeople.filter(p=>!p.included));renderCenard()});
+      document.getElementById('cenardPeople').addEventListener('change',e=>{const i=Number(e.target.dataset.cenardIndex);if(cenardPeople[i]){cenardPeople[i].included=e.target.checked;renderCenard({index:i,selector:'input'})}});
+      document.getElementById('cenardPeople').addEventListener('click',moveCenard);
+      document.getElementById('cenardForm').addEventListener('submit',downloadCenard);
+      document.getElementById('cenardDialog').addEventListener('cancel',e=>{if(cenardBusy)e.preventDefault()});
+      document.getElementById('cenardDialog').addEventListener('close',()=>{cenardPeople=[]});
       document.getElementById('generarOficialesBtn').addEventListener('click',()=>openDocsModal('oficiales'));
       document.getElementById('cerrarDocsModalBtn').addEventListener('click',closeDocsModal);
       document.getElementById('confirmarDocsBtn').addEventListener('click',generarDocumentosSeleccionados);
@@ -564,6 +594,109 @@
       document.getElementById('docsModal').classList.add('show');
     }
     function closeDocsModal(){document.getElementById('docsModal').classList.remove('show')}
+    let cenardPeople=[],cenardBusy=false;
+    function cenardPerson(ref,p){
+      return {ref,missing:!p,id:p?Murci.personaId(p):'',name:p?Murci.personName(p):'Integrante no encontrado en el plantel',
+        dni:p?.DNI||p?.dni||'',provincia:p?.Provincia||p?.provincia||'',player:!!p&&!isCuerpoTecnico(p),keeper:!!p&&Cenard.isKeeper(p),included:true};
+    }
+    function addCenardPerson(){
+      const ref=document.getElementById('cenardExtra').value;
+      const p=state.plantel.find(item=>Murci.personaRef(item)===ref);
+      if(!p||cenardPeople.some(item=>item.ref===ref))return;
+      cenardPeople=Cenard.ordered([...cenardPeople.filter(item=>item.included),cenardPerson(ref,p)]).concat(cenardPeople.filter(item=>!item.included));
+      renderCenard();
+      document.getElementById('cenardExtra').focus();
+    }
+    function openCenard(){
+      const c=currentConc();if(!c)return;
+      const refs=isConvocatoriaLocked(c)?convocatoriaDnisEfectivos(c):convocatoriaDnisDesdeChecks();
+      const people=new Map(state.plantel.map(p=>[Murci.personaRef(p),p]));
+      const dialog=document.getElementById('cenardDialog');
+      document.getElementById('cenardForm').reset();
+      document.getElementById('cenardStatus').textContent='';
+      document.getElementById('cenardStatus').className='status-line';
+      cenardPeople=Cenard.ordered(refs.map(ref=>cenardPerson(ref,people.get(ref))));
+      renderCenard();
+      dialog.showModal();
+    }
+    function renderCenard(focus){
+      const container=document.getElementById('cenardPeople');
+      const selected=cenardPeople.filter(p=>p.included);
+      const includedRefs=new Set(cenardPeople.map(p=>p.ref));
+      const available=state.plantel.filter(p=>isConvocable(p)&&Murci.personaRef(p)&&!includedRefs.has(Murci.personaRef(p))&&Murci.personName(p))
+        .sort((a,b)=>Murci.personName(a).localeCompare(Murci.personName(b),'es'));
+      const extra=document.getElementById('cenardExtra');
+      extra.replaceChildren(new Option('Seleccionar integrante',''),...available.map(p=>new Option(Murci.personName(p),Murci.personaRef(p))));
+      extra.disabled=!available.length;
+      document.getElementById('cenardAdd').disabled=!available.length;
+      const count=document.getElementById('cenardCount');
+      count.textContent=selected.length+' / '+Cenard.capacity+' personas';
+      count.className='badge '+(selected.length>Cenard.capacity?'danger':'info');
+      document.getElementById('cenardGrouping').textContent=Cenard.groupingIssue(selected)
+        ? 'Revisá el orden: hay un grupo de jugadoras que no empieza con una única arquera.'
+        : 'Jugadoras primero y cuerpo técnico después. Cada arquera encabeza su grupo de hasta 4.';
+      let pos=0;
+      container.innerHTML=cenardPeople.map((p,i)=>{
+        const prefix=p.included? (++pos)+'. ' : '';
+        const caption=p.missing?'Revisar la convocatoria':p.keeper?'Arquera':p.player?'Jugadora':'Cuerpo técnico';
+        return `<div class="check-item" data-cenard-row="${i}">
+          <input type="checkbox" data-cenard-index="${i}" aria-label="Incluir a ${esc(p.name)}" ${p.included?'checked':''}>
+          <span class="check-main"><strong>${prefix}${esc(p.name)}</strong><span class="check-meta">${caption}${p.included?'':' · No se aloja'}</span></span>
+          <span class="actions"><button type="button" class="btn ghost small" data-cenard-step="-1" aria-label="Subir a ${esc(p.name)}" ${i===0?'disabled':''}>↑</button><button type="button" class="btn ghost small" data-cenard-step="1" aria-label="Bajar a ${esc(p.name)}" ${i===cenardPeople.length-1?'disabled':''}>↓</button></span>
+        </div>`;
+      }).join('')||'<p class="empty">No hay personas seleccionadas en la convocatoria.</p>';
+      if(focus)container.querySelector(`[data-cenard-row="${focus.index}"] ${focus.selector}`)?.focus({preventScroll:true});
+    }
+    function moveCenard(e){
+      const button=e.target.closest('button[data-cenard-step]');if(!button)return;
+      const i=Number(button.closest('[data-cenard-row]').dataset.cenardRow), step=Number(button.dataset.cenardStep), j=i+step;
+      if(!cenardPeople[i]||!cenardPeople[j])return;
+      [cenardPeople[i],cenardPeople[j]]=[cenardPeople[j],cenardPeople[i]];
+      renderCenard({index:j,selector:`button[data-cenard-step="${step}"]:not(:disabled)`});
+    }
+    async function downloadCenard(e){
+      e.preventDefault();
+      if(cenardBusy)return;
+      const status=document.getElementById('cenardStatus'), selected=cenardPeople.filter(p=>p.included);
+      const from=document.getElementById('cenardIn').value,to=document.getElementById('cenardOut').value;
+      const dateFrom=Cenard.dateParts(from),dateTo=Cenard.dateParts(to);
+      const fail=msg=>{status.textContent=msg;status.className='status-line error'};
+      if(!dateFrom||!dateTo||dateTo.ms<dateFrom.ms){fail('Revisá las fechas de ingreso y egreso del alojamiento.');return}
+      if(!selected.length||selected.length>Cenard.capacity){fail('El modelo admite entre 1 y '+Cenard.capacity+' personas. Revisá quiénes se alojan.');return}
+      if(selected.some(p=>p.missing||!p.name)){fail('Hay integrantes que no coinciden con el plantel. Revisá la convocatoria antes de exportar.');return}
+      if(!Murci.adminToken()){fail('Ingresá a Herramientas del CT para consultar la base del plantel.');return}
+      cenardBusy=true;
+      const controls=[...document.querySelectorAll('#cenardDialog input:not(:disabled), #cenardDialog select:not(:disabled), #cenardDialog button:not(:disabled)')];
+      controls.forEach(el=>el.disabled=true);
+      status.textContent='Consultando los datos de las personas seleccionadas…';status.className='status-line';
+      const rows=[],problems=[],errors=[];
+      try{
+        const session=Murci.adminToken();
+        for(let i=0;i<selected.length;i+=4){
+          await Promise.all(selected.slice(i,i+4).map(async(p,j)=>{
+            let ficha;
+            try{ficha=await apiPost({action:'base_getFicha',...(p.id?{personaId:p.id}:{dni:p.dni})});}
+            catch{errors.push(p.name);return}
+            if(!ficha){errors.push(p.name);return}
+            try{rows[i+j]=Cenard.rowData(p,ficha)}catch(err){problems.push(p.name+' ('+err.message+')')}
+          }));
+        }
+        if(session!==Murci.adminToken())throw new Error('La sesión cambió. Volvé a ingresar antes de generar la nómina.');
+        if(errors.length)throw new Error('No pude consultar la ficha de: '+errors.join('; ')+'.');
+        if(problems.length)throw new Error('Completá estos datos en Base de datos: '+problems.join('; ')+'.');
+        if(new Set(rows.map(r=>r.dni)).size!==rows.length)throw new Error('La nómina contiene DNI repetidos. Revisá las fichas antes de exportar.');
+        const response=await fetch('./cenard-modelo.json?v=20261207');
+        if(!response.ok)throw new Error('No se pudo cargar el modelo CeNARD. Intentá de nuevo.');
+        const blob=Cenard.workbook(await response.json(),rows,from,to);
+        if(session!==Murci.adminToken())throw new Error('La sesión cambió. Volvé a ingresar antes de generar la nómina.');
+        const url=URL.createObjectURL(blob), a=document.createElement('a');
+        a.href=url;a.download=`Nomina_CeNARD_${from}_al_${to}.xlsx`;
+        document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+        status.textContent='Excel listo. La convocatoria no se modificó.';status.className='status-line ok';
+      }catch(err){fail(err.message||'No se pudo generar la nómina.')}
+      finally{cenardBusy=false;controls.forEach(el=>el.disabled=false)}
+    }
+
     async function generarDocumentosSeleccionados(){
       const c=currentConc();if(!c)return;
       const tipos=getSelectedDocTypes();
