@@ -25,9 +25,10 @@
   function say(target, text) { target.textContent = text; }
   function sessionHint(error) {
     const message = error && error.message ? error.message : 'No se pudo completar la operación.';
-    return /Acceso administrativo vencido/.test(message)
-      ? 'La sesión del cuerpo técnico venció. Volvé a Inicio, ingresá y abrí Gestión de nuevo.'
-      : message;
+    if (/Acceso administrativo vencido/.test(message)) return 'La sesión del cuerpo técnico venció. Volvé a Inicio, ingresá y abrí Gestión de nuevo.';
+    if (/Acceso administrativo inválido/.test(message)) return 'La clave de cambios de acceso no coincide. No es la clave del cuerpo técnico: es la que está guardada como MURCIELAPP_ADMIN_KEY en Apps Script.';
+    if (/Falta configurar el acceso administrativo/.test(message)) return 'La clave de cambios de acceso no está configurada en Apps Script, o tiene menos de 32 caracteres (propiedad MURCIELAPP_ADMIN_KEY).';
+    return message;
   }
   function describeRole(rol) { return ROLES[rol] || rol || ''; }
   function describeChange(change) {
@@ -36,14 +37,18 @@
   }
 
   // ── Lista pendiente ──────────────────────────────────────────────
-  function addPending(change) {
+  function addPending(change, source) {
     const exists = pending.findIndex(item => item.correo === change.correo);
     if (exists !== -1) pending.splice(exists, 1);
     pending.push(change);
     reviewed = null;
     $('ct-confirm').hidden = true;
     renderPending();
-    say(ctStatus, `Sumado a la revisión: ${describeChange(change)}. Hay ${pending.length} ${pending.length === 1 ? 'cambio' : 'cambios'} para revisar.`);
+    if (source) { source.textContent = 'En la revisión'; source.disabled = true; }
+    say(ctStatus, `Sumado a la revisión: ${describeChange(change)}. Hay ${pending.length} ${pending.length === 1 ? 'cambio' : 'cambios'} para revisar, arriba de la lista.`);
+    const title = $('ct-pending-title');
+    title.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    title.focus({ preventScroll: true });
   }
   function renderPending() {
     pendingList.replaceChildren();
@@ -60,6 +65,7 @@
       pendingList.append(el('li', {}, el('span', { text: describeChange(change) + ' ' }), remove));
     });
     $('ct-pending').hidden = pending.length === 0;
+    $('ct-pending-title').textContent = `Cambios para revisar (${pending.length})`;
   }
 
   // ── Listado ──────────────────────────────────────────────────────
@@ -81,18 +87,23 @@
         el('option', { value: 'lector', text: 'Solo ver' }), el('option', { value: 'editor', text: 'Ver y editar' }));
       select.style.width = 'auto';
       const give = el('button', { type: 'button', text: 'Dar acceso', 'aria-label': `Dar acceso a ${mail.correo}${who}` });
-      give.addEventListener('click', () => addPending({ accion: 'dar', correo: mail.correo, rol: select.value }));
+      give.addEventListener('click', () => addPending({ accion: 'dar', correo: mail.correo, rol: select.value }, give));
       out.push(select, give);
     } else if (mail.situacion === 'con_acceso' || mail.situacion === 'quitar_por_baja' || mail.rol) {
       if (mail.heredado) {
-        out.push(el('span', { class: 'state', text: 'Se puede cambiar cuando la carpeta deje de heredar.' }));
+        const why = el('button', { type: 'button', class: 'secondary', text: 'Por qué no se puede cambiar', 'aria-label': `Por qué no se puede cambiar el acceso de ${mail.correo}` });
+        why.addEventListener('click', () => {
+          say(ctStatus, `${mail.correo} tiene acceso porque lo hereda de la carpeta madre, que es de otra cuenta. Para cambiarlo o quitarlo desde acá, primero hay que cortar la herencia con el botón Revisar corte de herencia, que conserva a todos con su mismo permiso.`);
+          $('ct-inherit-check').focus();
+        });
+        out.push(why);
         return out;
       }
       const other = mail.rol === 'editor' ? 'lector' : 'editor';
       const change = el('button', { type: 'button', class: 'secondary', text: other === 'lector' ? 'Pasar a solo ver' : 'Pasar a ver y editar', 'aria-label': `Pasar ${mail.correo}${who} a ${describeRole(other)}` });
-      change.addEventListener('click', () => addPending({ accion: 'cambiar_rol', correo: mail.correo, rol: other }));
+      change.addEventListener('click', () => addPending({ accion: 'cambiar_rol', correo: mail.correo, rol: other }, change));
       const remove = el('button', { type: 'button', class: 'danger', text: 'Quitar acceso', 'aria-label': `Quitar el acceso de ${mail.correo}${who}` });
-      remove.addEventListener('click', () => addPending({ accion: 'quitar', correo: mail.correo }));
+      remove.addEventListener('click', () => addPending({ accion: 'quitar', correo: mail.correo }, remove));
       if (mail.situacion !== 'quitar_por_baja') out.push(change);
       out.push(remove);
     }
@@ -281,6 +292,8 @@
     const input = $('ct-new-mail');
     const mail = input.value.trim().toLowerCase();
     if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(mail)) { say(ctStatus, 'Revisá el correo: no parece válido.'); input.focus(); return; }
+    const ya = data && [...data.personas.flatMap(p => p.correos), ...data.fueraDelCT].find(m => m.correo === mail && m.rol);
+    if (ya) { say(ctStatus, `${mail} ya tiene acceso (${describeRole(ya.rol)}${ya.heredado ? ', heredado de la carpeta madre' : ''}). No hace falta darle acceso de nuevo.`); input.focus(); return; }
     addPending({ accion: 'dar', correo: mail, rol: $('ct-new-role').value });
     input.value = '';
   });

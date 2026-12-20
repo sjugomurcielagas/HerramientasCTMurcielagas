@@ -60,6 +60,7 @@
     .pending ol, .review-list { margin: 8px 0 12px; padding-left: 22px; }
     .pending li, .review-list li { margin-bottom: 8px; }
     .review-list .no { color: #8a1f1f; }
+    #ct-pending, #ct-confirm { border: 2px solid #0b2f5f; border-radius: 12px; padding: 12px 14px; margin: 12px 0; background: #f4f9fd; }
     @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .header-inner { flex-wrap: wrap; } }
   </style>
 </head>
@@ -81,6 +82,19 @@
       <p>Muestra quién del cuerpo técnico tiene acceso a la carpeta de documentos en Drive. Nada cambia hasta que revises y confirmes con la clave de cambios de acceso.</p>
       <div class="actions"><button id="ct-load" type="button">Cargar accesos</button></div>
       <p id="ct-status" role="status" aria-live="polite"></p>
+      <div id="ct-pending" class="pending" hidden>
+        <h3 id="ct-pending-title" tabindex="-1">Cambios para revisar</h3>
+        <p class="hint">Todavía no se aplicó nada. Tocá Revisar cambios y después confirmá con la clave de cambios de acceso.</p>
+        <ol id="ct-pending-list" aria-labelledby="ct-pending-title"></ol>
+        <div class="actions"><button id="ct-review" type="button">Revisar cambios</button><button id="ct-clear" type="button" class="secondary">Vaciar la lista</button></div>
+      </div>
+      <div id="ct-confirm" hidden>
+        <h3 id="ct-confirm-title" tabindex="-1">Qué va a pasar</h3>
+        <ul id="ct-review-list" class="review-list" aria-labelledby="ct-confirm-title"></ul>
+        <div class="field"><label for="ct-message">Mensaje para quien recibe acceso (opcional)</label><textarea class="form-input" id="ct-message" rows="2" maxlength="500"></textarea></div>
+        <div class="field"><label for="ct-strong-key">Clave de cambios de acceso</label><input class="form-input" id="ct-strong-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ct-strong-key-hint"><p id="ct-strong-key-hint" class="hint">No es la clave del cuerpo técnico. Se pide cada vez y no se guarda.</p></div>
+        <div class="actions"><button id="ct-apply" type="button">Aplicar cambios</button><button id="ct-cancel" type="button" class="secondary">Volver sin aplicar</button></div>
+      </div>
       <div id="ct-content" hidden>
         <p id="ct-folder"></p>
         <div id="ct-inherit" hidden>
@@ -98,18 +112,6 @@
           <div class="field"><label for="ct-new-role">Permiso</label><select class="form-input" id="ct-new-role"><option value="lector">Solo ver</option><option value="editor">Ver y editar</option></select></div>
           <button id="ct-new-add" type="button" class="secondary">Sumar a la revisión</button>
         </fieldset>
-      </div>
-      <div id="ct-pending" class="pending" hidden>
-        <h3 id="ct-pending-title" tabindex="-1">Cambios para revisar</h3>
-        <ol id="ct-pending-list" aria-labelledby="ct-pending-title"></ol>
-        <div class="actions"><button id="ct-review" type="button">Revisar cambios</button><button id="ct-clear" type="button" class="secondary">Vaciar la lista</button></div>
-      </div>
-      <div id="ct-confirm" hidden>
-        <h3 id="ct-confirm-title" tabindex="-1">Qué va a pasar</h3>
-        <ul id="ct-review-list" class="review-list" aria-labelledby="ct-confirm-title"></ul>
-        <div class="field"><label for="ct-message">Mensaje para quien recibe acceso (opcional)</label><textarea class="form-input" id="ct-message" rows="2" maxlength="500"></textarea></div>
-        <div class="field"><label for="ct-strong-key">Clave de cambios de acceso</label><input class="form-input" id="ct-strong-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ct-strong-key-hint"><p id="ct-strong-key-hint" class="hint">No es la clave del cuerpo técnico. Se pide cada vez y no se guarda.</p></div>
-        <div class="actions"><button id="ct-apply" type="button">Aplicar cambios</button><button id="ct-cancel" type="button" class="secondary">Volver sin aplicar</button></div>
       </div>
     </section>
 
