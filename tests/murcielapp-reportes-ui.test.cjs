@@ -139,7 +139,7 @@ test('Gestión administra accesos y dirige todo el análisis a Reportes de entre
   const { context, page, calls, errors } = await fixture();
   try {
     await page.goto(base + '/gestion-murcielapp/');
-    await page.getByRole('heading', { name: 'Gestión de MurcielApp', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Gestión', exact: true }).waitFor();
     assert.equal(await page.locator('#load-records, #records-result, #export-records').count(), 0);
     assert.equal(calls.filter(p => /Estimulos|reporteSemanal/.test(p.action)).length, 0);
     await page.getByRole('link', { name: 'Abrir Reportes de entrenamiento →', exact: true }).click();
