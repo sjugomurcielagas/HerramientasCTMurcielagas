@@ -45,7 +45,8 @@ const DEPORTES_PREFIXES = [
   'penales_',
   'partidos_',
   'concentraciones_',
-  'testeos_'
+  'testeos_',
+  'accesos_'
 ];
 
 const DEPORTES_ACTIONS = [
