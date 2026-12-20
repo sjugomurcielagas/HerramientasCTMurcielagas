@@ -2322,7 +2322,9 @@ function subirArchivo(dni, tipo, base64Data, mimeType, extension) {
     var bytes      = Utilities.base64Decode(base64Data);
     var blob       = Utilities.newBlob(bytes, mimeType, nombreArchivo);
     var archivoNuevo = carpetaMadre.createFile(blob);
-    archivoNuevo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    // Solo las fotos quedan abiertas por enlace: la app las muestra con la miniatura de Drive.
+    // Los escaneos quedan privados y los ve quien tiene acceso a la carpeta con su cuenta.
+    if (tipo === 'foto') archivoNuevo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     var link = archivoNuevo.getUrl();
 
@@ -2439,6 +2441,14 @@ function doPost(e) {
       case 'murcielapp_editarEstimulo': result = ok(true, murcielapp_editarEstimulo(payload)); break;
       case 'murcielapp_eliminarEstimulo': result = ok(true, murcielapp_eliminarEstimulo(payload)); break;
       case 'murcielapp_validarAdmin': result = ok(true, murcielapp_validarAdmin(payload)); break;
+      // ── ACCESOS DEL CT (Accesos.js) ──
+      case 'accesos_listar': result = ok(true, accesos_listar()); break;
+      case 'accesos_previsualizar': result = ok(true, accesos_previsualizar(payload)); break;
+      case 'accesos_aplicar': result = ok(true, accesos_aplicar(payload)); break;
+      case 'accesos_guardarCorreos': result = ok(true, accesos_guardarCorreos(payload)); break;
+      case 'accesos_cortarHerencia': result = ok(true, accesos_cortarHerencia(payload)); break;
+      case 'accesos_protegerDatos': result = ok(true, accesos_protegerDatos(payload)); break;
+      case 'accesos_programarProteccion': result = ok(true, accesos_programarProteccion(payload)); break;
 
         // ── PENALES ──
       case 'penales_getSesiones':        result = penales_getSesiones(); break;

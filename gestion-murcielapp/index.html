@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gestión de MurcielApp · Herramientas CT</title>
+  <title>Gestión · Herramientas CT</title>
   <style>
     :root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 18px; line-height: 1.5; color: #102033; background: #f4f9fd; }
     * { box-sizing: border-box; }
@@ -39,15 +39,94 @@
     .recipient button { background: #fff; color: #0b2f5f; font-size: .9rem; }
     .recipient small { display: block; color: #305475; }
     .recipient.problem small { color: #a82424; }
+    .secondary { background: #fff; color: #0b2f5f; }
+    .danger { background: #8a1f1f; border-color: #8a1f1f; }
+    .toc { margin: 0 0 20px; padding-left: 22px; }
+    .toc li { margin-bottom: 6px; }
+    .person { border-top: 1px solid #d6e3ed; padding: 14px 0; }
+    .person:first-child { border-top: 0; }
+    .mail-list { list-style: none; margin: 8px 0 0; padding: 0; }
+    .mail-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; }
+    .mail-list .mail { flex: 1 1 260px; overflow-wrap: anywhere; }
+    .mail-list button, .pending button, .edit-mails button { min-height: 44px; font-size: .95rem; }
+    .state { display: block; color: #305475; }
+    .state.warn { color: #8a4b00; font-weight: 700; }
+    fieldset { border: 1px solid #afc5d7; border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
+    legend { font-weight: 700; padding: 0 6px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-weight: 700; margin-bottom: 4px; }
+    select.form-input { background: #fff; }
+    .hint { color: #305475; font-size: .95rem; margin: 4px 0 0; }
+    .pending ol, .review-list { margin: 8px 0 12px; padding-left: 22px; }
+    .pending li, .review-list li { margin-bottom: 8px; }
+    .review-list .no { color: #8a1f1f; }
     @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .header-inner { flex-wrap: wrap; } }
   </style>
 </head>
 <body>
-  <header><div class="wrap header-inner"><a class="home" href="../">← Inicio</a><h1>Gestión de MurcielApp</h1></div></header>
+  <header><div class="wrap header-inner"><a class="home" href="../">← Inicio</a><h1>Gestión</h1></div></header>
   <main class="wrap">
-    <p class="lead">Administrá los accesos y códigos de la aplicación de las jugadoras. Para analizar los entrenamientos, abrí Reportes de entrenamiento.</p>
+    <p class="lead">Administrá quién del cuerpo técnico ve los documentos, protegé los datos del plantel y manejá los accesos de MurcielApp.</p>
+    <nav aria-label="Secciones de Gestión">
+      <ol class="toc">
+        <li><a href="#ct-title">Cuerpo técnico y accesos</a></li>
+        <li><a href="#protect-title">Proteger datos</a></li>
+        <li><a href="#source-title">MurcielApp: accesos del plantel</a></li>
+        <li><a href="#reports-title">Reportes de entrenamiento</a></li>
+      </ol>
+    </nav>
+
+    <section class="panel" aria-labelledby="ct-title">
+      <h2 id="ct-title" tabindex="-1">Cuerpo técnico y accesos</h2>
+      <p>Muestra quién del cuerpo técnico tiene acceso a la carpeta de documentos en Drive. Nada cambia hasta que revises y confirmes con la clave de cambios de acceso.</p>
+      <div class="actions"><button id="ct-load" type="button">Cargar accesos</button></div>
+      <p id="ct-status" role="status" aria-live="polite"></p>
+      <div id="ct-content" hidden>
+        <p id="ct-folder"></p>
+        <div id="ct-inherit" hidden>
+          <p>Mientras la carpeta herede accesos de la carpeta madre, los accesos que vienen de ahí no se pueden quitar ni cambiar desde acá.</p>
+          <div class="actions"><button id="ct-inherit-check" class="secondary" type="button">Revisar corte de herencia</button></div>
+        </div>
+        <h3 id="ct-people-title">Integrantes del cuerpo técnico</h3>
+        <div id="ct-people" aria-labelledby="ct-people-title"></div>
+        <h3 id="ct-others-title">Otras cuentas con acceso</h3>
+        <p class="hint">Cuentas que tienen acceso pero no figuran en el cuerpo técnico de la base de datos.</p>
+        <ul id="ct-others" class="mail-list" aria-labelledby="ct-others-title"></ul>
+        <fieldset>
+          <legend>Dar acceso a otro correo</legend>
+          <div class="field"><label for="ct-new-mail">Correo</label><input class="form-input" id="ct-new-mail" type="email" autocomplete="off" spellcheck="false"></div>
+          <div class="field"><label for="ct-new-role">Permiso</label><select class="form-input" id="ct-new-role"><option value="lector">Solo ver</option><option value="editor">Ver y editar</option></select></div>
+          <button id="ct-new-add" type="button" class="secondary">Sumar a la revisión</button>
+        </fieldset>
+      </div>
+      <div id="ct-pending" class="pending" hidden>
+        <h3 id="ct-pending-title" tabindex="-1">Cambios para revisar</h3>
+        <ol id="ct-pending-list" aria-labelledby="ct-pending-title"></ol>
+        <div class="actions"><button id="ct-review" type="button">Revisar cambios</button><button id="ct-clear" type="button" class="secondary">Vaciar la lista</button></div>
+      </div>
+      <div id="ct-confirm" hidden>
+        <h3 id="ct-confirm-title" tabindex="-1">Qué va a pasar</h3>
+        <ul id="ct-review-list" class="review-list" aria-labelledby="ct-confirm-title"></ul>
+        <div class="field"><label for="ct-message">Mensaje para quien recibe acceso (opcional)</label><textarea class="form-input" id="ct-message" rows="2" maxlength="500"></textarea></div>
+        <div class="field"><label for="ct-strong-key">Clave de cambios de acceso</label><input class="form-input" id="ct-strong-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ct-strong-key-hint"><p id="ct-strong-key-hint" class="hint">No es la clave del cuerpo técnico. Se pide cada vez y no se guarda.</p></div>
+        <div class="actions"><button id="ct-apply" type="button">Aplicar cambios</button><button id="ct-cancel" type="button" class="secondary">Volver sin aplicar</button></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="protect-title">
+      <h2 id="protect-title">Proteger datos</h2>
+      <p>Cierra el acceso por enlace de los escaneos (DNI, aptos, pasaportes, CUD, antidoping, TUE e IBSA). Quien tiene acceso con su cuenta los sigue viendo igual. Las fotos y los documentos generados no se tocan.</p>
+      <div class="actions"><button id="protect-count" type="button" class="secondary">Contar escaneos abiertos</button><button id="protect-run" type="button">Cerrar enlaces ahora</button></div>
+      <p id="protect-status" role="status" aria-live="polite"></p>
+      <fieldset>
+        <legend>Protección automática</legend>
+        <p id="protect-schedule-state">Todavía no se consultó.</p>
+        <div class="actions"><button id="protect-schedule-on" type="button" class="secondary">Proteger todas las noches</button><button id="protect-schedule-off" type="button" class="secondary">Dejar de proteger cada noche</button></div>
+      </fieldset>
+    </section>
+
     <section class="panel" aria-labelledby="source-title">
-      <h2 id="source-title">Accesos del plantel</h2>
+      <h2 id="source-title">MurcielApp: accesos del plantel</h2>
       <p>La vista previa del envío masivo tomará a las jugadoras activas de Base de datos y consultará sus fichas para verificar los correos.</p>
       <div class="actions"><button id="check-source" type="button">Comprobar acceso a la base</button><p id="source-status" role="status" aria-live="polite">Todavía no se comprobó la conexión.</p></div>
       <p id="source-detail"></p>
@@ -264,5 +343,6 @@
       }
     });
   </script>
+  <script src="./accesos.js?v=20261220"></script>
 </body>
 </html>
