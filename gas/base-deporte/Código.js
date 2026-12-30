@@ -1161,39 +1161,84 @@ function antidoping_enrichPrItem_(item) {
   }
 }
 
+var ANTIDOPING_HISTORIAL_HEADERS_ = [
+  'fecha_revision',
+  'consulta',
+  'medicamento',
+  'principio_activo',
+  'estado',
+  'fuente_argentina',
+  'fuente_wada',
+  'fuente_secundaria',
+  'observaciones',
+  'codigo_consulta',
+  'presentacion',
+  'lista_version'
+];
+
 function antidoping_appendHistorial_(query, result) {
-  var headers = [
-    'fecha_revision',
-    'consulta',
-    'medicamento',
-    'principio_activo',
-    'estado',
-    'fuente_argentina',
-    'fuente_wada',
-    'fuente_secundaria',
-    'observaciones'
-  ];
-  var sheet = antidoping_getOrCreateSheet_(SHEETS.antidopingHistorial, headers);
-  var fecha = Utilities.formatDate(new Date(), 'GMT-3', 'yyyy-MM-dd HH:mm');
-	  sheet.appendRow([
-    fecha,
-    query,
-    result.medicamento || '',
-    result.principio_activo || '',
-    result.estado || '',
-    result.fuente_argentina || '',
-    result.fuente_wada || '',
-    result.fuente_secundaria || '',
-    result.observaciones || ''
-  ]);
+  var sheet = antidoping_getOrCreateSheet_(SHEETS.antidopingHistorial, ANTIDOPING_HISTORIAL_HEADERS_);
+  var r = result || {};
+  var valores = {
+    fecha_revision: Utilities.formatDate(new Date(), 'GMT-3', 'yyyy-MM-dd HH:mm'),
+    consulta: query,
+    medicamento: r.medicamento || '',
+    principio_activo: r.principio_activo || '',
+    estado: r.estado || '',
+    fuente_argentina: r.fuente_argentina || '',
+    fuente_wada: r.fuente_wada || '',
+    fuente_secundaria: r.fuente_secundaria || '',
+    observaciones: r.observaciones || '',
+    codigo_consulta: r.codigo_consulta || '',
+    presentacion: r.presentacion || '',
+    lista_version: r.lista_version || ''
+  };
+  // Se escribe por nombre de columna, para no depender del orden de la hoja.
+  var columnas = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+  sheet.appendRow(columnas.map(function(columna) {
+    return Object.prototype.hasOwnProperty.call(valores, columna) ? valores[columna] : '';
+  }));
 }
 
+// Cada búsqueda recibe un número de consulta (AD-AAAA-NNNN) que queda en el historial
+// y en el texto para WhatsApp, para poder reconstruir qué se respondió y con qué Lista.
 function antidoping_buscarMedicamento(payload) {
+  var respuesta = antidoping_buscarMedicamentoBase_(payload);
+  var items = respuesta && Array.isArray(respuesta.data) ? respuesta.data : [];
+  if (!items.length) return respuesta;
+  var codigo = antidoping_nuevoCodigoConsulta_();
+  items.forEach(function(item) {
+    if (item && typeof item === 'object') item.codigo_consulta = codigo;
+  });
+  var consulta = String((payload && payload.consulta) || '').trim();
+  antidoping_appendHistorial_(consulta, items[0]);
+  return respuesta;
+}
+
+function antidoping_nuevoCodigoConsulta_() {
+  var anio = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy');
+  try {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(5000);
+    try {
+      var props = PropertiesService.getScriptProperties();
+      var clave = 'antidoping_contador_consultas_' + anio;
+      var numero = Number(props.getProperty(clave) || 0) + 1;
+      props.setProperty(clave, String(numero));
+      return 'AD-' + anio + '-' + ('0000' + numero).slice(-4);
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (e) {
+    return 'AD-' + anio + '-T' + String(new Date().getTime()).slice(-6);
+  }
+}
+
+function antidoping_buscarMedicamentoBase_(payload) {
   var consulta = String((payload && payload.consulta) || '').trim();
   if (!consulta) throw new Error('consulta es requerida');
   var revisados = antidoping_buscarEvidencia_(consulta, new Date());
   if (revisados.length) {
-    antidoping_appendHistorial_(consulta, revisados[0]);
     return ok(true, revisados);
   }
   var consultaNorm = normalizeText(consulta);
@@ -1211,7 +1256,6 @@ function antidoping_buscarMedicamento(payload) {
     var cached = antidoping_readCache_(consultaNorm);
     if (cached && cached.length) {
       var candidatosGuardados = cached.map(antidoping_comoCandidato_);
-      antidoping_appendHistorial_(consulta, candidatosGuardados[0]);
       return ok(true, candidatosGuardados);
     }
   }
@@ -1219,7 +1263,6 @@ function antidoping_buscarMedicamento(payload) {
     var candidatosIndice = antidoping_buscarIndiceArgentino_(consulta);
     if (candidatosIndice.length) {
       antidoping_writeCache_(consultaNorm, consulta, 'argly_indice', candidatosIndice);
-      antidoping_appendHistorial_(consulta, candidatosIndice[0]);
       return ok(true, candidatosIndice);
     }
   }
@@ -1439,7 +1482,6 @@ function antidoping_buscarMedicamento(payload) {
 
   var cacheResult = enrichedCacheResult_(enriquecidos.map(antidoping_comoCandidato_), source);
   antidoping_writeCache_(consultaNorm, consulta, source, cacheResult);
-  antidoping_appendHistorial_(consulta, cacheResult[0]);
   return ok(true, cacheResult);
 }
 
@@ -1462,17 +1504,7 @@ function antidoping_getFrecuentes() {
 }
 
 function antidoping_getHistorial() {
-  var headers = [
-    'fecha_revision',
-    'consulta',
-    'medicamento',
-    'principio_activo',
-    'estado',
-    'fuente_argentina',
-    'fuente_wada',
-    'fuente_secundaria',
-    'observaciones'
-  ];
+  var headers = ANTIDOPING_HISTORIAL_HEADERS_;
   var sheet = antidoping_getOrCreateSheet_(SHEETS.antidopingHistorial, headers);
   var data = sheetToObjects(sheet);
   data.sort(function(a, b) {
@@ -1488,7 +1520,10 @@ function antidoping_getHistorial() {
       fuente_argentina: String(r.fuente_argentina || ''),
       fuente_wada: String(r.fuente_wada || ''),
       fuente_secundaria: String(r.fuente_secundaria || ''),
-      observaciones: String(r.observaciones || '')
+      observaciones: String(r.observaciones || ''),
+      codigo_consulta: String(r.codigo_consulta || ''),
+      presentacion: String(r.presentacion || ''),
+      lista_version: String(r.lista_version || '')
     };
   }));
 }
