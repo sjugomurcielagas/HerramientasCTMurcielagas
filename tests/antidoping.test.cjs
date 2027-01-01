@@ -245,6 +245,7 @@ test('desde el 1/1/2027 las fichas responden con la Lista 2027 y su texto en esp
     assert.match(result.fuente_wada_es_url, /^https:\/\/boe\.es\//);
   }
   const tramadol = only(search('tramadol'));
+  assert.match(tramadol.fuente_wada_url, /2027list_en_final_clean_4_nov_2026\.pdf#page=17$/);
   assert.match(tramadol.fuente_wada_es_url, /#page=13$/);
   for (const query of ['prednisona', 'dexametasona']) {
     const glucocorticoide = only(search(query));
