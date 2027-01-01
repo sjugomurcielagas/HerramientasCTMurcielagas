@@ -1,6 +1,26 @@
-// Revisión para fútbol para ciegas, Argentina. Actualizar con cada lista vigente.
-var ANTIDOPING_LISTA_2026 = 'https://www.wada-ama.org/sites/default/files/2025-09/2026list_en_final_clean_september_2025.pdf';
-var ANTIDOPING_FECHA_REVISION = '2026-11-05';
+// Revisión para fútbol para ciegas, Argentina.
+// Cada año: sumar la Lista nueva a ANTIDOPING_LISTAS, revisar las fichas contra el texto oficial
+// y anotar la fecha en ANTIDOPING_REVISIONES. Sin revisión registrada para la Lista vigente,
+// todas las fichas vuelven a "REQUIERE REVISIÓN".
+var ANTIDOPING_LISTAS = [
+  {
+    version: '2026', desde: '2026-01-01', hasta: '2026-12-31',
+    etiqueta: 'Lista de Prohibiciones AMA 2026',
+    url: 'https://www.wada-ama.org/sites/default/files/2025-09/2026list_en_final_clean_september_2025.pdf',
+    url_es: ''
+  },
+  {
+    version: '2027', desde: '2027-01-01', hasta: '2027-12-31',
+    etiqueta: 'Lista de Prohibiciones AMA 2027',
+    // Texto oficial de la AMA en inglés (versión del 4/11/2026). Es el que vale ante un caso.
+    url: 'https://www.wada-ama.org/sites/default/files/2026-11/2027list_en_final_clean_4_nov_2026.pdf',
+    // Traducción oficial al español publicada en el BOE (18/12/2026), como apoyo de lectura.
+    url_es: 'https://boe.es/boe/dias/2026/12/18/pdfs/BOE-A-2026-26479.pdf'
+  }
+];
+// Fecha en que las fichas se revisaron contra cada versión de la Lista.
+var ANTIDOPING_REVISIONES = { '2026': '2026-11-05', '2027': '2026-12-30' };
+var ANTIDOPING_LISTA_GENERAL_URL = 'https://www.wada-ama.org/en/prohibited-list';
 var ANTIDOPING_DEPORTE = 'Fútbol para ciegas';
 var ANTIDOPING_SIN_PROHIBICION = 'SIN PROHIBICIÓN IDENTIFICADA';
 
@@ -18,34 +38,37 @@ var ANTIDOPING_ACTIVOS_AR = [
   { nombre: 'Dexpantenol', alias: ['D-pantenol', 'dexpanthenol'], via: 'oftálmica' },
   { nombre: 'Fucoidano', alias: ['fucoidan', 'fucoidán'], via: 'oftálmica' },
   { nombre: 'Dorzolamida', alias: ['dorzolamide', 'dorzolamida clorhidrato'],
-    estado: 'EXCEPCIÓN S5: VÍA OFTÁLMICA TÓPICA', pagina: 12,
+    estado: 'EXCEPCIÓN S5: VÍA OFTÁLMICA TÓPICA', paginas: { '2026': 12, '2027': 12 }, paginasEs: { '2027': 9 },
     detalle: 'No prohibida por vía oftálmica tópica (gotas para los ojos), dentro y fuera de competencia. La excepción corresponde a esa vía.' },
   { nombre: 'Brinzolamida', alias: ['brinzolamide'],
-    estado: 'EXCEPCIÓN S5: VÍA OFTÁLMICA TÓPICA', pagina: 12,
+    estado: 'EXCEPCIÓN S5: VÍA OFTÁLMICA TÓPICA', paginas: { '2026': 12, '2027': 12 }, paginasEs: { '2027': 9 },
     detalle: 'No prohibida por vía oftálmica tópica, dentro y fuera de competencia.' },
   { nombre: 'Brimonidina', alias: ['brimonidina tartrato'],
-    estado: 'EXCEPCIÓN S6: VÍA OFTÁLMICA TÓPICA', pagina: 16,
+    estado: 'EXCEPCIÓN S6: VÍA OFTÁLMICA TÓPICA', paginas: { '2026': 16, '2027': 16 }, paginasEs: { '2027': 13 },
     detalle: 'La vía oftálmica está contemplada entre las excepciones de S6 para derivados de imidazolina.' },
   { nombre: 'Acetazolamida', alias: ['acetazolamide'],
-    estado: 'PROHIBIDA EN TODO MOMENTO', pagina: 12,
+    estado: 'PROHIBIDA EN TODO MOMENTO', paginas: { '2026': 12, '2027': 12 }, paginasEs: { '2027': 9 },
     detalle: 'Figura en S5 como diurético prohibido en competencia y fuera de competencia. La excepción oftálmica de S5 corresponde a la administración oftálmica tópica.' },
   { nombre: 'Timolol', alias: ['timolol maleato', 'maleato de timolol'],
-    estado: 'RESTRICCIÓN POR DEPORTE (P1)', pagina: 20,
+    estado: 'RESTRICCIÓN POR DEPORTE (P1)', paginas: { '2026': 20, '2027': 20 }, paginasEs: { '2027': 14 },
     detalle: 'No prohibido en fútbol para ciegas, dentro ni fuera de competencia. P1 restringe los betabloqueantes en los deportes enumerados en esa sección.' },
   { nombre: 'Pseudoefedrina', alias: ['pseudoephedrine', 'pseudoefedrina sulfato', 'sulfato de pseudoefedrina'],
-    estado: 'CONDICIONADO POR UMBRAL EN COMPETENCIA', pagina: 16,
+    estado: 'CONDICIONADO POR UMBRAL EN COMPETENCIA', paginas: { '2026': 16, '2027': 16 }, paginasEs: { '2027': 12 },
     detalle: 'Prohibida en competencia si la concentración en orina supera 150 µg/mL. Los miligramos del envase no permiten determinar ese resultado. La combinación con diuréticos o agentes enmascarantes puede cambiar el criterio (S5).' },
   { nombre: 'Fenilefrina', alias: ['phenylephrine', 'fenilefrina clorhidrato', 'clorhidrato de fenilefrina'],
-    estado: 'EN MONITOREO, SIN PROHIBICIÓN', pagina: 16,
-    detalle: 'La fenilefrina figura en el Programa de Monitoreo 2026 en competencia y la AMA no la considera una sustancia prohibida.' },
+    estado: 'EN MONITOREO, SIN PROHIBICIÓN', paginas: { '2026': 16, '2027': 16 }, paginasEs: { '2027': 13 },
+    detalle: 'La fenilefrina figura en el Programa de Monitoreo 2026 en competencia y la AMA no la considera una sustancia prohibida.',
+    porLista: { '2027': { detalle: 'La fenilefrina figura en el Programa de Seguimiento 2027 y la AMA no la considera una sustancia prohibida.' } } },
   { nombre: 'Salbutamol', alias: ['albuterol', 'salbutamol sulfato'],
-    estado: 'CONDICIONADO POR VÍA, DOSIS Y UMBRAL', pagina: 9,
+    estado: 'CONDICIONADO POR VÍA, DOSIS Y UMBRAL', paginas: { '2026': 9, '2027': 9 }, paginasEs: { '2027': 7 },
     detalle: 'S3 contempla una excepción para salbutamol inhalado de hasta 1600 µg en 24 horas, en dosis divididas, y hasta 600 µg en cualquier intervalo de 8 horas. Una concentración urinaria superior a 1000 ng/mL requiere evaluar el criterio analítico de S3. Confirmá la vía y el esquema con el equipo médico.' },
-  { nombre: 'Prednisona', alias: ['prednisone'], estado: 'CONDICIONADO POR VÍA EN COMPETENCIA', pagina: 19,
-    detalle: 'Los glucocorticoides están prohibidos en competencia por vía oral (incluida la oromucosal), rectal o inyectable. Consultar el intervalo de eliminación y la eventual AUT con el equipo médico.' },
-  { nombre: 'Dexametasona', alias: ['dexamethasone'], estado: 'CONDICIONADO POR VÍA EN COMPETENCIA', pagina: 19,
-    detalle: 'Prohibida en competencia por vía oral, rectal o inyectable. La vía oftálmica tópica está contemplada como excepción dentro de las dosis e indicaciones autorizadas.' },
-  { nombre: 'Tramadol', estado: 'PROHIBIDO EN COMPETENCIA', pagina: 17,
+  { nombre: 'Prednisona', alias: ['prednisone'], estado: 'CONDICIONADO POR VÍA EN COMPETENCIA', paginas: { '2026': 19, '2027': 19 }, paginasEs: { '2027': 14 },
+    detalle: 'Los glucocorticoides están prohibidos en competencia por vía oral (incluida la oromucosal), rectal o inyectable. Consultar el intervalo de eliminación y la eventual AUT con el equipo médico.',
+    porLista: { '2027': { detalle: 'Los glucocorticoides están prohibidos en competencia por vía oral (incluida la oromucosal), rectal o inyectable. Otras vías, como la inhalada, la tópica, la oftálmica o la vaginal, no están prohibidas si se usan según las dosis y las indicaciones del fabricante. Consultar el intervalo de eliminación y la eventual AUT con el equipo médico.' } } },
+  { nombre: 'Dexametasona', alias: ['dexamethasone'], estado: 'CONDICIONADO POR VÍA EN COMPETENCIA', paginas: { '2026': 19, '2027': 19 }, paginasEs: { '2027': 14 },
+    detalle: 'Prohibida en competencia por vía oral, rectal o inyectable. La vía oftálmica tópica está contemplada como excepción dentro de las dosis e indicaciones autorizadas.',
+    porLista: { '2027': { detalle: 'Prohibida en competencia por vía oral (incluida la oromucosal), rectal o inyectable. Otras vías, como la oftálmica, la tópica o la vaginal, no están prohibidas dentro de las dosis e indicaciones autorizadas.' } } },
+  { nombre: 'Tramadol', estado: 'PROHIBIDO EN COMPETENCIA', paginas: { '2026': 17, '2027': 17 }, paginasEs: { '2027': 13 },
     detalle: 'Figura en S7 como narcótico prohibido en competencia. El equipo médico debe evaluar el momento de administración y la eventual AUT.' }
 ];
 
@@ -102,31 +125,58 @@ function antidoping_reglaRevisada_(consulta) {
   });
 }
 
-function antidoping_evidenciaActiva_(regla, listaVigente) {
-  if (!regla || !listaVigente) {
+function antidoping_fechaArgentina_(ahora) {
+  return Utilities.formatDate(ahora, 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+}
+
+function antidoping_listaVigente_(ahora) {
+  var fecha = antidoping_fechaArgentina_(ahora);
+  return ANTIDOPING_LISTAS.find(function(lista) {
+    return lista.desde <= fecha && fecha <= lista.hasta;
+  }) || null;
+}
+
+// Devuelve la Lista vigente solo si las fichas fueron revisadas contra ella.
+function antidoping_listaRevisada_(ahora) {
+  var lista = antidoping_listaVigente_(ahora);
+  return lista && ANTIDOPING_REVISIONES[lista.version] ? lista : null;
+}
+
+function antidoping_urlPagina_(url, pagina) {
+  return url ? url + (pagina ? '#page=' + pagina : '') : '';
+}
+
+function antidoping_evidenciaActiva_(regla, lista) {
+  if (!regla || !lista) {
     return {
       estado: 'REQUIERE REVISIÓN',
-      detalle: regla ? 'Esta ficha se revisó con la Lista AMA 2026. Confirmá el estado en la lista vigente.' :
+      detalle: regla ? 'Esta ficha no está revisada con la Lista de Prohibiciones vigente. Confirmá el estado en la lista vigente.' :
         'Este componente está pendiente de revisión.',
-      fuente_wada_url: 'https://www.wada-ama.org/en/prohibited-list'
+      fuente_wada_url: ANTIDOPING_LISTA_GENERAL_URL,
+      fuente_wada_es_url: ''
     };
   }
+  var ajuste = (regla.porLista && regla.porLista[lista.version]) || {};
+  var pagina = regla.paginas ? regla.paginas[lista.version] : null;
+  var paginaEs = regla.paginasEs ? regla.paginasEs[lista.version] : null;
   var alcance = regla.via ? ' para la vía ' + regla.via : ' como principio activo único';
-  var detalle = regla.detalle || 'Sin prohibición identificada' + alcance + ' en el contexto de fútbol para ciegas.';
+  var detalle = ajuste.detalle || regla.detalle || 'Sin prohibición identificada' + alcance + ' en el contexto de fútbol para ciegas.';
   return {
-    estado: regla.estado || ANTIDOPING_SIN_PROHIBICION,
+    estado: ajuste.estado || regla.estado || ANTIDOPING_SIN_PROHIBICION,
     detalle: detalle,
-    fuente_wada_url: ANTIDOPING_LISTA_2026 + (regla.pagina ? '#page=' + regla.pagina : '')
+    fuente_wada_url: antidoping_urlPagina_(lista.url, pagina),
+    fuente_wada_es_url: antidoping_urlPagina_(lista.url_es, paginaEs)
   };
 }
 
 function antidoping_buscarEvidencia_(consulta, ahora) {
   var clave = normalizeText(consulta);
-  var listaVigente = Utilities.formatDate(ahora, 'America/Argentina/Buenos_Aires', 'yyyy') === '2026';
+  var listaVigente = antidoping_listaRevisada_(ahora);
   var base = {
     deporte: ANTIDOPING_DEPORTE,
-    fecha_revision: ANTIDOPING_FECHA_REVISION,
-    fuente_wada: 'Lista de Prohibiciones AMA 2026'
+    fecha_revision: listaVigente ? ANTIDOPING_REVISIONES[listaVigente.version] : '',
+    fuente_wada: listaVigente ? listaVigente.etiqueta : 'Lista de Prohibiciones vigente',
+    lista_version: listaVigente ? listaVigente.version : ''
   };
   var regla = antidoping_reglaRevisada_(clave);
   if (regla) {
@@ -139,7 +189,8 @@ function antidoping_buscarEvidencia_(consulta, ahora) {
       estado: evidencia.estado,
       criterio_wada: evidencia.detalle,
       advertencia_detalle: evidencia.detalle,
-      fuente_wada_url: evidencia.fuente_wada_url
+      fuente_wada_url: evidencia.fuente_wada_url,
+      fuente_wada_es_url: evidencia.fuente_wada_es_url
     })];
   }
 
@@ -182,7 +233,8 @@ function antidoping_buscarEvidencia_(consulta, ahora) {
       fuente_argentina: producto.registro ? 'Instrucciones del fabricante y registro ANMAT' : 'Ficha o prospecto de la presentación argentina',
       fuente_url: producto.fuente,
       fuente_secundaria_url: producto.registro || '',
-      fuente_wada_url: destacado ? destacado.fuente_wada_url : componentes[0].fuente_wada_url
+      fuente_wada_url: destacado ? destacado.fuente_wada_url : componentes[0].fuente_wada_url,
+      fuente_wada_es_url: destacado ? destacado.fuente_wada_es_url : componentes[0].fuente_wada_es_url
     });
   });
 }

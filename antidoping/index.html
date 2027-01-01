@@ -55,6 +55,11 @@
         <div class="panel">
           <div class="panel-head"><div><h2>Consultar medicamento</h2><p>Buscá por nombre comercial, medicamento o principio activo.</p></div></div>
           <div class="notice">La ausencia de coincidencia en WADA no autoriza el uso. Si no hay revisión guardada, el resultado debe tratarse como orientativo y requiere verificación.</div>
+          <div class="notice" style="margin-top:8px" id="avisoSuplementos">
+            <p style="margin:0">Los suplementos no se evalúan acá: ninguna base garantiza que un suplemento esté libre de sustancias prohibidas.</p>
+            <p style="margin:6px 0 0">Si el medicamento se compró fuera de Argentina, la fórmula puede ser otra: verificalo en Global DRO eligiendo el país de compra.</p>
+            <div class="actions" style="margin-top:8px"><a class="btn ghost small" href="https://www.globaldro.com" target="_blank" rel="noopener noreferrer">Abrir Global DRO (nueva pestaña)</a></div>
+          </div>
           <form id="consultaForm">
             <div class="form-row" style="margin-top:13px"><label for="queryInput">Medicamento o principio activo</label><input id="queryInput" placeholder="Ej: Refrianex o paracetamol" required></div>
             <div class="actions"><button id="buscarBtn" class="btn" type="submit">Buscar</button><button id="limpiarBtn" class="btn ghost" type="button">Limpiar</button></div>
@@ -64,6 +69,7 @@
             <button id="gestionarTueBtn" class="btn ghost small" type="button">Gestionar TUE</button>
             <a class="btn ghost small" href="https://www.wada-ama.org/en/prohibited-list" target="_blank" rel="noopener noreferrer">Ver lista vigente (AMA)</a>
             <a class="btn ghost small" href="../assets/lista-ama-2026-es.pdf" download>Descargar lista AMA 2026 en español (PDF)</a>
+            <a class="btn ghost small" href="https://boe.es/boe/dias/2026/12/18/pdfs/BOE-A-2026-26479.pdf" target="_blank" rel="noopener noreferrer">Lista 2027 en español, vigente desde el 1/1/2027 (PDF del BOE, nueva pestaña)</a>
           </div>
         </div>
         <div id="resultados" class="grid"><div class="empty">Ingresá una consulta para ver resultados.</div></div>
@@ -238,7 +244,9 @@
         r.via && `Vía: ${esc(r.via)}`,
         r.deporte && `Deporte: ${esc(r.deporte)}`,
         confirmed && r.en_competencia && r.en_competencia!=='N/D' && `En competencia: ${esc(r.en_competencia)}`,
-        confirmed && r.fuera_competencia && r.fuera_competencia!=='N/D' && `Fuera de competencia: ${esc(r.fuera_competencia)}`
+        confirmed && r.fuera_competencia && r.fuera_competencia!=='N/D' && `Fuera de competencia: ${esc(r.fuera_competencia)}`,
+        confirmed && r.lista_version && !esPendiente(estado) && `Evaluado con la Lista AMA ${esc(r.lista_version)}`,
+        r.codigo_consulta && `Consulta N.º ${esc(r.codigo_consulta)}`
       ].filter(Boolean);
       const contexto=contextoBits.map(text=>`<div class="meta">${text}</div>`).join('');
       const decision=confirmed ? decisionBlock(r,estado,index) : '<p>Confirmá que esta presentación coincide con el envase para ver la evaluación.</p>';
@@ -252,7 +260,7 @@
         r.fuente_argentina && `<div><strong>Fuente argentina:</strong> ${esc(r.fuente_argentina)}</div>`,
         r.fuente_wada && `<div><strong>AMA:</strong> ${esc(r.fuente_wada)}</div>`,
         r.fuente_secundaria && `<div><strong>Fuente adicional:</strong> ${esc(r.fuente_secundaria)}</div>`,
-        r.fecha_revision && `<div><strong>Fecha de revisión:</strong> ${esc(r.fecha_revision)}</div>`
+        r.fecha_revision && `<div><strong>${esRevisado(r)?'Fecha de revisión':'Consultado el'}:</strong> ${esc(r.fecha_revision)}</div>`
       ].filter(Boolean).join('');
       const details=detailBits?`<details class="detail-toggle"><summary>Ver detalle y referencias</summary><div class="detail-box">${detailBits}</div></details>`:'';
       const actions=confirmed
@@ -315,7 +323,8 @@
       const links=[
         [httpsUrl(r.fuente_url),r.tipo_resultado==='candidato'?'Ver índice de productos':'Ver prospecto o ficha'],
         [httpsUrl(r.fuente_secundaria_url),'Ver registro o fuente adicional'],
-        [httpsUrl(r.fuente_wada_url),'Ver fuente AMA']
+        [httpsUrl(r.fuente_wada_url),'Ver fuente AMA'],
+        [httpsUrl(r.fuente_wada_es_url),'Ver texto en español (BOE)']
       ].filter(([url])=>url);
       return links.length?`<div class="actions">${links.map(([url,label])=>`<a class="btn ghost small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`).join('')}</div>`:'';
     }
@@ -437,9 +446,12 @@
           ? 'Resultado sin verificar. Para confirmar la consulta, necesitamos el nombre exacto y la composición que figuran en el envase o prospecto.'
           : `Resultado: ${estado}.`,
         ...(!pending ? (detalles.length?detalles:[detalle]) : []),
+        !pending && result.lista_version && `Evaluado con la Lista AMA ${result.lista_version}.`,
         !pending && result.fecha_revision && `Revisión: ${result.fecha_revision}.`,
+        result.codigo_consulta && `Consulta N.º ${result.codigo_consulta}.`,
         prospecto && `${result.tipo_resultado==='candidato'?'Índice de productos':'Prospecto o ficha'}: ${prospecto}`,
-        wada && `Fuente AMA: ${wada}`
+        wada && `Fuente AMA: ${wada}`,
+        httpsUrl(result.fuente_wada_es_url) && `Texto en español: ${httpsUrl(result.fuente_wada_es_url)}`
       ].filter(Boolean).join('\n');
     }
 
@@ -647,6 +659,7 @@
         item.fecha_revision && httpsUrl(item.fuente_wada_url);
       return tieneEvidencia?estadoNormalizado(item.estado)||'REQUIERE VERIFICACIÓN':'REQUIERE VERIFICACIÓN';
     }
+    function esRevisado(item){return ['producto','principio_activo'].includes(item?.tipo_resultado)}
     function esProhibicion(estado){return /^PROHIBID[OA]S?\b/.test(estado)}
     function esPendiente(estado){return /NO RECONOCE|NO HABILITAR|NO ENCONTRADO|REQUIERE (REVISI[ÓO]N|VERIFICACI[ÓO]N)/.test(estado)}
     function estadoBadge(estado){

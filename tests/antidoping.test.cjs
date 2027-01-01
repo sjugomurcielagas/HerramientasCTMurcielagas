@@ -233,13 +233,65 @@ test('casos habituales distinguen salbutamol inhalado, glucocorticoides y tramad
   assert.match(tramadol.criterio_wada, /S7/);
 });
 
-test('las revisiones de 2026 no quedan vigentes cuando cambia el año en Argentina', () => {
+test('desde el 1/1/2027 las fichas responden con la Lista 2027 y su texto en español', () => {
   const { search } = setupBackend('2027-01-01T03:01:00Z');
+  for (const query of ['paracetamol', 'Artelac Ultra 4S', 'Refrianex comprimidos', 'tramadol']) {
+    const result = only(search(query));
+    assert.doesNotMatch(result.estado, /REQUIERE REVISIÓN/);
+    assert.equal(result.lista_version, '2027');
+    assert.equal(result.fecha_revision, '2026-12-30');
+    assert.match(result.fuente_wada, /2027/);
+    assert.match(result.fuente_wada_url, wadaHost);
+    assert.match(result.fuente_wada_es_url, /^https:\/\/boe\.es\//);
+  }
+  const tramadol = only(search('tramadol'));
+  assert.match(tramadol.fuente_wada_url, /2027list_en_final_clean_4_nov_2026\.pdf#page=17$/);
+  assert.match(tramadol.fuente_wada_es_url, /#page=13$/);
+  for (const query of ['prednisona', 'dexametasona']) {
+    const glucocorticoide = only(search(query));
+    assert.match(glucocorticoide.criterio_wada, /vaginal/i);
+  }
+  const fenilefrina = only(search('fenilefrina'));
+  assert.match(fenilefrina.criterio_wada, /2027/);
+});
+
+test('hasta el 31/12/2026 las fichas siguen con la Lista 2026', () => {
+  const { search } = setupBackend('2026-12-31T23:00:00Z');
+  const result = only(search('prednisona'));
+  assert.equal(result.lista_version, '2026');
+  assert.match(result.fuente_wada_url, /2026list_en_final_clean_september_2025\.pdf#page=19$/);
+  assert.doesNotMatch(result.criterio_wada, /vaginal/i);
+});
+
+test('sin revisión registrada para la Lista vigente, las fichas no dan resultado', () => {
+  const { search } = setupBackend('2028-01-01T03:01:00Z');
   for (const query of ['paracetamol', 'Artelac Ultra 4S', 'Refrianex comprimidos']) {
     const result = only(search(query));
     assert.match(result.estado, /REQUIERE REVISIÓN/);
+    assert.equal(result.lista_version, '');
     assert.equal(result.fuente_wada_url, 'https://www.wada-ama.org/en/prohibited-list');
   }
+});
+
+test('cada consulta lleva un número que queda en el historial', () => {
+  const { context, search, history } = setupBackend('2027-01-02T12:00:00Z');
+  const props = {};
+  context.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+  context.PropertiesService = { getScriptProperties: () => ({
+    getProperty: key => props[key] || null,
+    setProperty: (key, value) => { props[key] = value; },
+  }) };
+  const primera = search('Anaflex');
+  assert.ok(primera.every(item => item.codigo_consulta === 'AD-2027-0001'));
+  const segunda = only(search('Tafirol 500'));
+  assert.equal(segunda.codigo_consulta, 'AD-2027-0002');
+  assert.equal(history.length, 2);
+  assert.equal(history[1].result.codigo_consulta, 'AD-2027-0002');
+  assert.equal(history[1].result.lista_version, '2027');
+});
+
+test('el archivo viejo que borraba los avisos ya no existe', () => {
+  assert.equal(fs.existsSync(path.join(root, 'antidoping', 'patch.js')), false);
 });
 
 test('en la consulta para el CT se puede copiar una aclaración con sus fuentes', async () => {
